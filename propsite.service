@@ -1,0 +1,10 @@
+[Unit]
+Description=PropSite
+After=network.target
+[Service]
+User=propsite
+WorkingDirectory=/opt/propsite
+ExecStart=/usr/bin/node src/server.js
+Restart=always
+[Install]
+WantedBy=multi-user.target
