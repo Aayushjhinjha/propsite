@@ -30,8 +30,8 @@ async function notifyWhatsApp(tenant, lead, property) {
 
 // Client ko wapas WhatsApp karne ka link (free, kisi API ki zaroorat nahi)
 function replyLink(tenant, lead, propertyTitle) {
-  const about = propertyTitle ? ` "${propertyTitle}" ke baare mein` : '';
-  const text = `Namaste ${lead.name}, main ${tenant.name} se bol raha hoon. Aapne${about} enquiry ki thi. Main aapki kaise madad kar sakta hoon?`;
+  const about = propertyTitle ? ` about "${propertyTitle}"` : '';
+  const text = `Hello ${lead.name}, this is ${tenant.name}. You enquired${about}. How can I help you?`;
   return `https://wa.me/${toWaNumber(lead.phone)}?text=${encodeURIComponent(text)}`;
 }
 

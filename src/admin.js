@@ -17,9 +17,9 @@ const slugify = (v) => clean(v, 40).toLowerCase().replace(/[^a-z0-9]+/g, '-').re
 function normalizeDomain(v) {
   const d = clean(v, 253).toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '');
   if (!d) return null;
-  if (!/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(d)) throw new Error('Domain sahi format mein likhein, jaise sharmabuilders.com');
+  if (!/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(d)) throw new Error('Enter a valid domain, for example sharmabuilders.com');
   const reserved = [process.env.ADMIN_HOST, process.env.BASE_DOMAIN].filter(Boolean).map((x) => x.toLowerCase());
-  if (reserved.some((r) => d === r || d.endsWith(`.${r}`))) throw new Error('Ye domain platform ke liye reserved hai');
+  if (reserved.some((r) => d === r || d.endsWith(`.${r}`))) throw new Error('This domain is reserved for the platform');
   return d;
 }
 const validDate = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : null);
@@ -31,23 +31,23 @@ router.get('/', (req, res) => {
     ['Listings', tenants.reduce((s, t) => s + t.listings, 0)], ['Leads', tenants.reduce((s, t) => s + t.lead_count, 0)]];
   res.send(panel(req, 'Super Admin', LINKS, `
   <div class="stats">${stats.map(([k, v]) => `<div class="card"><b>${v}</b><span>${k}</span></div>`).join('')}</div>
-  <section class="card"><h2>Naya client banayein</h2>
+  <section class="card"><h2>Create a new client</h2>
   <form method="post" action="/admin/tenants" class="grid">${csrf(req.user)}
-    ${field('Business ka naam', 'name', '', 'required')}
-    ${field('Slug (chhota naam)', 'slug', '', 'placeholder="sharma-builders"')}
+    ${field('Business name', 'name', '', 'required')}
+    ${field('Slug (short name)', 'slug', '', 'placeholder="sharma-builders"')}
     ${field('City', 'city')}
     ${field('Domain (optional)', 'domain', '', 'placeholder="sharmabuilders.com"')}
     ${field('Client login email', 'email', '', 'type="email" required')}
-    ${field('Password (8+ akshar)', 'password', '', 'type="password" minlength="8" required')}
+    ${field('Password (8+ characters)', 'password', '', 'type="password" minlength="8" required')}
     ${select('Plan', 'plan', planOptions, 'starter')}
-    ${field('Plan kab tak', 'expires_on', '', 'type="date"')}
-    <button class="btn">Website banayein</button>
+    ${field('Plan valid until', 'expires_on', '', 'type="date"')}
+    <button class="btn">Create website</button>
   </form></section>
-  <section class="card"><h2>Saare clients</h2><div class="scroll"><table>
+  <section class="card"><h2>All clients</h2><div class="scroll"><table>
   <tr><th>Business</th><th>Domain</th><th>Plan</th><th>Listings</th><th>Leads</th><th>Status</th><th></th></tr>
   ${tenants.map((t) => `<tr><td>${esc(t.name)}</td><td>${esc(t.domain || '-')}</td><td>${esc(t.plan)}</td><td>${t.listings}</td><td>${t.lead_count}</td>
-    <td><span class="pill ${isLive(t) ? 'ok' : 'off'}">${isLive(t) ? 'Live' : 'Band'}</span></td>
-    <td><a href="/admin/tenants/${t.id}">Manage</a> · <a href="/site/${esc(t.slug)}/" target="_blank">Dekhein</a></td></tr>`).join('') || '<tr><td colspan="7">Abhi koi client nahi.</td></tr>'}
+    <td><span class="pill ${isLive(t) ? 'ok' : 'off'}">${isLive(t) ? 'Live' : 'Off'}</span></td>
+    <td><a href="/admin/tenants/${t.id}">Manage</a> · <a href="/site/${esc(t.slug)}/" target="_blank">View</a></td></tr>`).join('') || '<tr><td colspan="7">No clients yet.</td></tr>'}
   </table></div></section>`));
 });
 
@@ -57,7 +57,7 @@ router.post('/tenants', (req, res) => {
   const slug = slugify(b.slug || name);
   const email = clean(b.email).toLowerCase();
   const password = String(b.password || '');
-  if (!name || !slug || !email.includes('@') || password.length < 8) return back(res, '/admin', 'Naam, slug, email aur 8+ akshar ka password zaroori hai.');
+  if (!name || !slug || !email.includes('@') || password.length < 8) return back(res, '/admin', 'Name, slug, email and a password of 8+ characters are required.');
   let domain;
   try { domain = normalizeDomain(b.domain); } catch (e) { return back(res, '/admin', e.message); }
   db.exec('BEGIN');
@@ -69,14 +69,14 @@ router.post('/tenants', (req, res) => {
   } catch (e) {
     db.exec('ROLLBACK');
     if (!/UNIQUE/.test(e.message)) throw e;
-    return back(res, '/admin', 'Ye slug, domain ya email pehle se use mein hai.');
+    return back(res, '/admin', 'This slug, domain or email is already in use.');
   }
-  back(res, '/admin', `${name} ki website ban gayi.`);
+  back(res, '/admin', `Website created for ${name}.`);
 });
 
 router.param('id', (req, res, next, id) => {
   req.tenant = q.get('SELECT * FROM tenants WHERE id=?', Number(id));
-  if (!req.tenant) return res.status(404).send('Client nahi mila');
+  if (!req.tenant) return res.status(404).send('Client not found');
   next();
 });
 
@@ -84,21 +84,21 @@ router.get('/tenants/:id', (req, res) => {
   const t = req.tenant;
   const user = q.get('SELECT email FROM users WHERE tenant_id=?', t.id);
   res.send(panel(req, t.name, LINKS, `
-  <section class="card"><h2>Plan aur domain</h2>
+  <section class="card"><h2>Plan and domain</h2>
   <form method="post" action="/admin/tenants/${t.id}" class="grid">${csrf(req.user)}
     ${field('Domain', 'domain', t.domain || '', 'placeholder="sharmabuilders.com"')}
     ${select('Plan', 'plan', planOptions, t.plan)}
-    ${field('Plan kab tak (khali = no limit)', 'expires_on', t.expires_on || '', 'type="date"')}
-    ${select('Website status', 'active', { 1: 'Chalu', 0: 'Band' }, t.active)}
+    ${field('Plan valid until (empty = no limit)', 'expires_on', t.expires_on || '', 'type="date"')}
+    ${select('Website status', 'active', { 1: 'On', 0: 'Off' }, t.active)}
     <button class="btn">Save</button>
   </form>
   <p class="muted">Client login: ${esc(user?.email)} · Preview: <a href="/site/${esc(t.slug)}/" target="_blank">/site/${esc(t.slug)}/</a></p></section>
   <section class="card"><h2>Password reset</h2>
   <form method="post" action="/admin/tenants/${t.id}/password" class="grid">${csrf(req.user)}
-    ${field('Naya password', 'password', '', 'type="password" minlength="8" required')}<button class="btn">Reset</button></form></section>
-  <section class="card danger"><h2>Client delete karein</h2>
+    ${field('New password', 'password', '', 'type="password" minlength="8" required')}<button class="btn">Reset</button></form></section>
+  <section class="card danger"><h2>Delete client</h2>
   <form method="post" action="/admin/tenants/${t.id}/delete" class="grid">${csrf(req.user)}
-    ${field(`Pakka karne ke liye "${t.slug}" likhein`, 'confirm', '', 'required')}<button class="btn red">Hamesha ke liye delete</button></form></section>`));
+    ${field(`Type "${t.slug}" to confirm`, 'confirm', '', 'required')}<button class="btn red">Delete permanently</button></form></section>`));
 });
 
 router.post('/tenants/:id', (req, res) => {
@@ -107,27 +107,27 @@ router.post('/tenants/:id', (req, res) => {
     q.run('UPDATE tenants SET domain=?, plan=?, expires_on=?, active=? WHERE id=?', normalizeDomain(req.body.domain),
       PLANS[req.body.plan] ? req.body.plan : 'starter', validDate(req.body.expires_on), req.body.active === '1' ? 1 : 0, req.tenant.id);
   } catch (e) {
-    return back(res, url, /UNIQUE/.test(e.message) ? 'Ye domain kisi aur client ke paas hai.' : e.message);
+    return back(res, url, /UNIQUE/.test(e.message) ? 'This domain belongs to another client.' : e.message);
   }
-  back(res, url, 'Save ho gaya.');
+  back(res, url, 'Saved.');
 });
 
 router.post('/tenants/:id/password', (req, res) => {
   const url = `/admin/tenants/${req.tenant.id}`;
   const password = String(req.body.password || '');
-  if (password.length < 8) return back(res, url, 'Password kam se kam 8 akshar ka ho.');
+  if (password.length < 8) return back(res, url, 'Password must be at least 8 characters.');
   const user = q.get('SELECT id FROM users WHERE tenant_id=?', req.tenant.id);
   setPassword(user.id, password);
-  back(res, url, 'Password badal gaya.');
+  back(res, url, 'Password changed.');
 });
 
 router.post('/tenants/:id/delete', (req, res) => {
   const t = req.tenant;
-  if (req.body.confirm !== t.slug) return back(res, `/admin/tenants/${t.id}`, 'Slug match nahi hua, delete nahi kiya.');
+  if (req.body.confirm !== t.slug) return back(res, `/admin/tenants/${t.id}`, 'Slug did not match. Nothing was deleted.');
   const files = q.all('SELECT i.file FROM images i JOIN properties p ON p.id=i.property_id WHERE p.tenant_id=?', t.id);
   q.run('DELETE FROM tenants WHERE id=?', t.id);
   for (const { file } of files) fs.rmSync(path.join(UPLOAD_DIR, file), { force: true });
-  back(res, '/admin', `${t.name} delete ho gaya.`);
+  back(res, '/admin', `${t.name} deleted.`);
 });
 
 module.exports = router;

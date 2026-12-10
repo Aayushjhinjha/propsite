@@ -51,14 +51,14 @@ app.use((req, res, next) => {
 app.use((req, res, next) => {
   const adminHost = (process.env.ADMIN_HOST || '').toLowerCase();
   const local = ['localhost', '127.0.0.1'].includes(req.hostname);
-  if (adminHost && !local && String(req.hostname).toLowerCase() !== adminHost) return res.status(404).send('Is domain par koi website nahi hai.');
+  if (adminHost && !local && String(req.hostname).toLowerCase() !== adminHost) return res.status(404).send('No website is configured for this domain.');
   next();
 });
 
 // Preview: /site/<slug>/
 app.use('/site/:slug', (req, res, next) => {
   const tenant = q.get('SELECT * FROM tenants WHERE slug=?', req.params.slug);
-  if (!tenant) return res.status(404).send('Website nahi mili');
+  if (!tenant) return res.status(404).send('Website not found');
   req.tenant = tenant;
   req.base = `/site/${tenant.slug}`;
   site(req, res, next);
@@ -68,14 +68,14 @@ app.use(auth.loadUser);
 app.use(auth.router);
 app.use('/admin', admin);
 app.use('/panel', client);
-app.use((req, res) => res.status(404).send('Page nahi mila'));
+app.use((req, res) => res.status(404).send('Page not found'));
 app.use((err, req, res, next) => {
   console.error(err);
-  res.status(err.status || 500).send('Kuch galat ho gaya. Dobara try karein.');
+  res.status(err.status || 500).send('Something went wrong. Please try again.');
 });
 
 if (require.main === module) {
   const port = Number(process.env.PORT) || 3001;
-  app.listen(port, () => console.log(`PropSite chal raha hai: http://localhost:${port}`));
+  app.listen(port, () => console.log(`PropSite running at http://localhost:${port}`));
 }
 module.exports = app;

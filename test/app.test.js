@@ -48,7 +48,7 @@ test('super admin client banata hai', async () => {
   boss = await login('boss@example.com', 'super-pass-123');
   for (const [name, slug, domain] of [['Alpha Estates', 'alpha', 'https://www.alpha.test/'], ['Beta Builders', 'beta', 'beta.example']]) {
     const res = await call('/admin/tenants', { method: 'POST', cookie: boss.cookie, form: { _csrf: boss._csrf, name, slug, domain, email: `${slug}@example.com`, password: 'client-pass-1', plan: 'starter' } });
-    assert.match(decodeURIComponent(res.headers.location), /ban gayi/);
+    assert.match(decodeURIComponent(res.headers.location), /Website created/);
   }
   a = await login('alpha@example.com', 'client-pass-1');
   b = await login('beta@example.com', 'client-pass-1');
@@ -101,7 +101,7 @@ test('lead, sold page, private buyer chhupa rehta hai', async () => {
 test('search type, area aur budget se filter karta hai', async () => {
   const hit = await call('/search?type=flat_sale&q=&max=', { host: 'alpha.test' });
   assert.equal(hit.status, 200);
-  assert.match(hit.text, /0 property mili/);
+  assert.match(hit.text, /0 properties found/);
   assert.equal((await call('/search?type=__proto__&max=abc', { host: 'alpha.test' })).status, 200);
 });
 

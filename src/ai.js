@@ -18,7 +18,7 @@ function basicDescription(p) {
   const label = CATEGORIES[p.category]?.label || 'Property';
   const facts = [p.area && `Area: ${p.area}`, p.bedrooms && `${p.bedrooms} BHK / rooms`, p.furnishing && `Furnishing: ${p.furnishing}`,
     p.pg_for && `PG for: ${p.pg_for}`, p.price && `Price: ${money(p.price, p.category)}`].filter(Boolean);
-  return `${p.title || label} - ${label}${p.location ? ` in ${p.location}` : ''}. ${facts.join('. ')}${facts.length ? '. ' : ''}Site visit aur poori jaankari ke liye sampark karein.`;
+  return `${p.title || label} - ${label}${p.location ? ` in ${p.location}` : ''}. ${facts.join('. ')}${facts.length ? '. ' : ''}Contact us for a site visit and full details.`;
 }
 
 async function describeProperty(p) {
@@ -30,9 +30,9 @@ async function describeProperty(p) {
 
 async function siteContent(t) {
   const basic = {
-    hero_title: `${t.city ? `${t.city} mein ` : ''}apni sahi property dhoondhein`,
-    tagline: `${t.name} - plot, flat, building aur PG, ek hi jagah`,
-    about: `${t.name}${t.city ? ` ${t.city} mein` : ''} property kharidne, bechne aur kiraye par lene mein madad karta hai. Apni zaroorat batayein, hum sahi option dikhayenge.`,
+    hero_title: `Find your property${t.city ? ` in ${t.city}` : ''}`,
+    tagline: `${t.name}: plots, flats, buildings and PGs in one place`,
+    about: `${t.name}${t.city ? ` in ${t.city}` : ''} helps you buy, sell and rent property. Tell us what you need and we will show you the right options.`,
   };
   if (!process.env.ANTHROPIC_API_KEY) return { ...basic, ai: false };
   const out = await ask(`Write website copy for an Indian real estate business. ${RULES}\nBusiness: ${JSON.stringify({ name: t.name, city: t.city })}\nReply with JSON only: {"hero_title": "max 8 words", "tagline": "max 14 words", "about": "50-80 words"}`);

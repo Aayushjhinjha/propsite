@@ -70,8 +70,8 @@ function ensureSuperAdmin() {
   const email = (process.env.SUPER_EMAIL || 'admin@example.com').toLowerCase();
   const password = process.env.SUPER_PASSWORD || crypto.randomBytes(9).toString('base64url');
   q.run("INSERT INTO users (email, pass_hash, role) VALUES (?,?,'super')", email, hashPassword(password));
-  console.log(`Super admin bana: ${email}`);
-  if (!process.env.SUPER_PASSWORD) console.log(`Password (sirf ek baar dikhega): ${password}`);
+  console.log(`Super admin created: ${email}`);
+  if (!process.env.SUPER_PASSWORD) console.log(`Password (shown only once): ${password}`);
 }
 
 module.exports = { q, db, DATA_DIR, UPLOAD_DIR, hashPassword, checkPassword, ensureSuperAdmin };

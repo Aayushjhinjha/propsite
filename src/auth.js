@@ -19,11 +19,11 @@ function loadUser(req, res, next) {
 }
 const requireRole = (role) => (req, res, next) => {
   if (!req.user) return res.redirect('/login');
-  if (req.user.role !== role) return res.status(403).send('Access nahi hai');
+  if (req.user.role !== role) return res.status(403).send('Access denied');
   next();
 };
 function checkCsrf(req, res, next) {
-  if (req.method === 'POST' && req.body?._csrf !== req.user.csrf) return res.status(403).send('Form expire ho gaya. Page refresh karke dobara try karein.');
+  if (req.method === 'POST' && req.body?._csrf !== req.user.csrf) return res.status(403).send('This form has expired. Refresh the page and try again.');
   next();
 }
 
@@ -33,15 +33,15 @@ const loginPage = (msg = '') => page('Login', `
   <form method="post" action="/login">
     <label>Email<input type="email" name="email" required autofocus></label>
     <label>Password<input type="password" name="password" required></label>
-    <button class="btn">Login karein</button>
+    <button class="btn">Log in</button>
   </form></div>`);
 
 router.get('/login', (req, res) => res.send(loginPage()));
 router.post('/login', (req, res) => {
   const email = clean(req.body?.email).toLowerCase();
-  if (limited(`login:${req.ip}`, 10, 15 * 60 * 1000)) return res.status(429).send(loginPage('Bahut zyada koshish. 15 minute baad try karein.'));
+  if (limited(`login:${req.ip}`, 10, 15 * 60 * 1000)) return res.status(429).send(loginPage('Too many attempts. Try again in 15 minutes.'));
   const user = q.get('SELECT * FROM users WHERE email=?', email);
-  if (!user || !checkPassword(String(req.body?.password || ''), user.pass_hash)) return res.status(401).send(loginPage('Email ya password galat hai.'));
+  if (!user || !checkPassword(String(req.body?.password || ''), user.pass_hash)) return res.status(401).send(loginPage('Wrong email or password.'));
   const token = crypto.randomBytes(32).toString('hex');
   q.run('DELETE FROM sessions WHERE expires<?', Date.now());
   q.run('INSERT INTO sessions (token, user_id, csrf, expires) VALUES (?,?,?,?)', sha(token), user.id, crypto.randomBytes(24).toString('hex'), Date.now() + WEEK);
