@@ -8,6 +8,7 @@ const { CATEGORIES, PLANS, THEMES, esc, clean, money, closedLabel, today, limite
 const { panel, csrf, field, select } = require('./layout');
 const { requireRole, checkCsrf, setPassword } = require('./auth');
 const ai = require('./ai');
+const wa = require('./wa');
 
 const router = express.Router();
 router.use(requireRole('client'), (req, res, next) => {
@@ -206,7 +207,9 @@ router.get('/website', (req, res) => {
     <label class="wide">Hamare baare mein<textarea name="about" rows="4">${esc(t.about)}</textarea></label>
     ${field('Phone', 'phone', t.phone, 'inputmode="tel"')}
     ${field('WhatsApp (country code ke saath)', 'whatsapp', t.whatsapp, 'placeholder="919876543210"')}
-    ${field('Email', 'email', t.email, 'type="email"')}
+    ${field('Email (website par dikhega)', 'email', t.email, 'type="email"')}
+    ${field('Lead alert email (naye enquiry yahan aayengi)', 'alert_email', t.alert_email, 'type="email"')}
+    ${field('Lead alert WhatsApp number (91 ke saath)', 'alert_whatsapp', t.alert_whatsapp, 'inputmode="tel" placeholder="919876543210"')}
     ${field('Address', 'address', t.address)}
     ${field('RERA number', 'rera', t.rera)}
     <button class="btn">Save</button>
@@ -218,10 +221,10 @@ router.get('/website', (req, res) => {
 });
 router.post('/website', checkCsrf, (req, res) => {
   const b = req.body;
-  q.run(`UPDATE tenants SET name=?, theme=?, color=?, city=?, hero_title=?, tagline=?, about=?, phone=?, whatsapp=?, email=?, address=?, rera=? WHERE id=?`,
+  q.run(`UPDATE tenants SET name=?, theme=?, color=?, city=?, hero_title=?, tagline=?, about=?, phone=?, whatsapp=?, email=?, alert_email=?, alert_whatsapp=?, address=?, rera=? WHERE id=?`,
     clean(b.name, 80) || req.tenant.name, THEMES[b.theme] ? b.theme : 'modern', /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : req.tenant.color,
     clean(b.city, 60), clean(b.hero_title, 120), clean(b.tagline, 200), clean(b.about, 1500), clean(b.phone, 20),
-    clean(b.whatsapp, 20).replace(/\D/g, ''), clean(b.email, 120), clean(b.address, 200), clean(b.rera, 60), req.tenant.id);
+    clean(b.whatsapp, 20).replace(/\D/g, ''), clean(b.email, 120), clean(b.alert_email, 120).replace(/[\r\n,;]/g, ''), clean(b.alert_whatsapp, 20).replace(/\D/g, ''), clean(b.address, 200), clean(b.rera, 60), req.tenant.id);
   back(res, '/panel/website', 'Website update ho gayi.');
 });
 
@@ -230,7 +233,7 @@ const LEAD_STATUS = { new: 'Naya', called: 'Baat hui', visit: 'Site visit', won:
 router.get('/leads', (req, res) => {
   const leads = q.all('SELECT l.*, p.title FROM leads l LEFT JOIN properties p ON p.id=l.property_id WHERE l.tenant_id=? ORDER BY l.id DESC LIMIT 500', req.tenant.id);
   res.send(panel(req, 'Leads', LINKS, `<section class="card scroll"><table><tr><th>Naam</th><th>Phone</th><th>Property / message</th><th>Aaya (UTC)</th><th>Status</th></tr>
-  ${leads.map((l) => `<tr><td>${esc(l.name)}</td><td><a href="tel:${esc(l.phone)}">${esc(l.phone)}</a></td><td>${esc(l.title || 'General')}<div class="muted">${esc(l.message)}</div></td><td>${esc(l.created_at)}</td>
+  ${leads.map((l) => `<tr><td>${esc(l.name)}</td><td><a href="tel:${esc(l.phone)}">${esc(l.phone)}</a><br><a href="${esc(wa.replyLink(req.tenant, l, l.title))}" target="_blank" rel="noopener">WhatsApp karein</a></td><td>${esc(l.title || 'General')}<div class="muted">${esc(l.message)}</div></td><td>${esc(l.created_at)}</td>
     <td><form method="post" action="/panel/leads/${l.id}" class="inline">${csrf(req.user)}${select('', 'status', LEAD_STATUS, l.status)}<button class="btn ghost">Save</button></form></td></tr>`).join('') || '<tr><td colspan="5">Abhi koi lead nahi.</td></tr>'}</table></section>`));
 });
 router.post('/leads/:lid', checkCsrf, (req, res) => {

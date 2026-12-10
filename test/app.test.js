@@ -1,4 +1,4 @@
-﻿const { test, before, after } = require('node:test');
+const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const http = require('node:http');
 const fs = require('node:fs');
@@ -96,6 +96,56 @@ test('lead, sold page, private buyer chhupa rehta hai', async () => {
   assert.match(sold.text, /Plot \/ Land — Sold \(1\)/);
   assert.ok(!sold.text.includes('SecretBuyer'));
   assert.ok(!(await call(`/p/${pid}`, { host: 'alpha.test' })).text.includes('SecretBuyer'));
+});
+
+test('search type, area aur budget se filter karta hai', async () => {
+  const hit = await call('/search?type=flat_sale&q=&max=', { host: 'alpha.test' });
+  assert.equal(hit.status, 200);
+  assert.match(hit.text, /0 property mili/);
+  assert.equal((await call('/search?type=__proto__&max=abc', { host: 'alpha.test' })).status, 200);
+});
+
+test('nayi enquiry par builder ko email jata hai, fail ho to bhi lead save', async () => {
+  const mail = require('../src/mail');
+  const sent = [];
+  mail._setTransport({ sendMail: async (m) => { sent.push(m); } });
+  q.run("UPDATE tenants SET alert_email='owner@alpha.test' WHERE slug='alpha'");
+  await call('/enquiry', { method: 'POST', host: 'alpha.test', form: { name: 'Mail\nTest', phone: '9111111111', message: 'hello' } });
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to, 'owner@alpha.test');
+  assert.ok(!sent[0].subject.includes('\n'));
+  assert.match(sent[0].text, /9111111111/);
+  mail._setTransport({ sendMail: async () => { throw new Error('smtp down'); } });
+  const before = q.get('SELECT COUNT(*) n FROM leads').n;
+  const res = await call('/enquiry', { method: 'POST', host: 'alpha.test', form: { name: 'Raj', phone: '9222222222' } });
+  assert.equal(res.status, 302);
+  assert.equal(q.get('SELECT COUNT(*) n FROM leads').n, before + 1);
+  mail._setTransport(undefined);
+});
+
+test('WhatsApp alert template ke saath jata hai, fail ho to lead save, reply link bante hain', async () => {
+  const wa = require('../src/wa');
+  Object.assign(process.env, { WA_TOKEN: 'tok', WA_PHONE_ID: '123', WA_TEMPLATE: 'new_lead' });
+  const calls = [];
+  wa._setFetch(async (url, opt) => { calls.push({ url, body: JSON.parse(opt.body), auth: opt.headers.authorization }); return { ok: true, status: 200 }; });
+  q.run("UPDATE tenants SET alert_whatsapp='9876543210' WHERE slug='alpha'");
+  await call('/enquiry', { method: 'POST', host: 'alpha.test', form: { name: 'Sita\nDevi', phone: '9333333333' } });
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /\/123\/messages$/);
+  assert.equal(calls[0].auth, 'Bearer tok');
+  assert.equal(calls[0].body.to, '919876543210');
+  assert.equal(calls[0].body.template.name, 'new_lead');
+  assert.equal(calls[0].body.template.components[0].parameters[0].text, 'Sita Devi');
+  wa._setFetch(async () => ({ ok: false, status: 401 }));
+  const before = q.get('SELECT COUNT(*) n FROM leads').n;
+  assert.equal((await call('/enquiry', { method: 'POST', host: 'alpha.test', form: { name: 'Raj', phone: '9444444444' } })).status, 302);
+  assert.equal(q.get('SELECT COUNT(*) n FROM leads').n, before + 1);
+  assert.match((await call('/panel/leads', { cookie: a.cookie })).text, /https:\/\/wa\.me\/919333333333\?text=/);
+  assert.equal(wa.toWaNumber('098765 43210'), '919876543210');
+  wa._setFetch(null);
+  delete process.env.WA_TOKEN;
 });
 
 test('AI fallback aur website builder', async () => {

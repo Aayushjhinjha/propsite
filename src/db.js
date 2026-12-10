@@ -46,6 +46,10 @@ CREATE TABLE IF NOT EXISTS leads (
 CREATE INDEX IF NOT EXISTS idx_prop ON properties(tenant_id, status, category);
 `);
 
+if (!db.prepare('PRAGMA table_info(tenants)').all().some((c) => c.name === 'alert_email')) db.exec("ALTER TABLE tenants ADD COLUMN alert_email TEXT DEFAULT ''");
+
+if (!db.prepare('PRAGMA table_info(tenants)').all().some((c) => c.name === 'alert_whatsapp')) db.exec("ALTER TABLE tenants ADD COLUMN alert_whatsapp TEXT DEFAULT ''");
+
 const q = {
   get: (sql, ...a) => db.prepare(sql).get(...a),
   all: (sql, ...a) => db.prepare(sql).all(...a),

@@ -44,3 +44,11 @@ Poora data `data/` folder mein hai. Roz backup lein (app band karke copy karna s
 Online payment (Razorpay), AI chatbot, chat se editing, drag-and-drop builder, team members, SMS/WhatsApp lead alert, SEO sitemap.
 Login aur rate limit memory mein ek server ke hisaab se hain. Bade scale par PostgreSQL aur cloud storage lagana hoga.
 Client ke data aur leads ke liye privacy policy aur RERA niyam apne hisaab se check karein.
+
+## Lead alert: WhatsApp (Meta Cloud API)
+Naye enquiry par builder ke WhatsApp par message. Ye Meta ka official tareeka hai.
+1. developers.facebook.com par app banayein aur **WhatsApp** product jodein, ek business number lagayein.
+2. **Message template** banayein: naam `new_lead`, category **Utility**, body: `Nayi enquiry: {{1}}, mobile {{2}}, property {{3}}.` Meta ki manzoori aane mein kuch ghante se kuch din lag sakte hain.
+3. Permanent access token aur Phone Number ID `.env` ke `WA_TOKEN` aur `WA_PHONE_ID` mein daalein.
+4. Client panel > Website Design mein **Lead alert WhatsApp number** bharein (91 ke saath).
+Dhyan: business ki taraf se bheje template messages par Meta paise leta hai (price Meta ki site par dekhein). Bina setup ke bhi leads page par har lead ke saath **WhatsApp karein** button chalta hai.
